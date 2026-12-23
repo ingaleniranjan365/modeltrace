@@ -45,3 +45,65 @@ How much of each layer the SAEs leave unexplained: under 1% in the first layers,
 - **Several labels are generic or odd:** "captions or headings" on a counting prompt; "providing solutions or relief"
   on Mary/John. Labels are hypotheses; these look wrong or too broad.
 - **Four prompts on a small model** prove nothing general. This run was a check that the pipeline works.
+
+## 23 Dec 2026, evening: the indirect-object circuit by patching
+
+**Setup:** `experiments/ioi_patching.py`, GPT-2 small, 24 prompt pairs from 4 templates. Clean: "When Emma and Alice
+went to the store, Alice gave a drink to" (right answer Emma). Corrupted: three new names, so no right answer. The
+metric is logit(right name) − logit(wrong name). The model gets 20 of 24 clean prompts right. The logit difference
+is 3.33 on clean prompts and −0.31 on corrupted ones.
+
+**Result: it reproduces the published circuit (Wang et al. 2022).**
+
+- **Heads:** patching one head at a time, 10 of the top 12 heads are in the paper's circuit.
+  - The two strongest are the paper's main name movers, **9.9** (recovers 132% of the gap) and **9.6** (75%).
+  - Then come backup name movers (10.6, 10.10) and S-inhibition heads (8.10, 8.6, 7.9).
+- **Negative heads:** the most negative heads are the paper's negative name movers, **10.7** (−107%) and **11.10**.
+- **Attention:** from the last token, 9.9 and 9.6 look mostly at the indirect object (0.69 and 0.59 of their
+  attention), as name movers should. 8.6 and 8.10 look at the repeated name (0.76 and 0.42), as S-inhibition heads
+  should.
+- **Not in the paper's list:** 9.8 is strongly negative (−57%) and looks mostly at the subject. Worth a closer look.
+- **Residual stream:** the answer reaches the last token only at layers 10 and 11.
+
+**Caveats:**
+- **The first two name columns of the residual table are an artefact.** With three new names, patching those
+  positions swaps the names themselves. A cleaner corruption, changing only the repeated name, is queued (`ioi_patching_s2`).
+- Single-head patching misses heads that only matter together, and backups that take over.
+- 24 pairs is small; the paper used hundreds.
+
+## 23 Dec 2026, evening: stronger proofs
+
+**Setup:** `experiments/stronger_proofs.py`, GPT-2 small with `gpt2-small-res-jb`. It answers the caveats from the
+morning run.
+
+1. **Matched controls.** The top 5 features beat all 20 controls in each case (p = 0.048, the smallest possible with 20
+   controls). Each control switches off features of about the same activation instead of random ones. On the
+   Eiffel and Japan prompts, removing same-size features on average *raised* the prediction. Large features at the
+   last token often hold the prediction back, and the chosen features are the ones that push it.
+2. **Later layers only.** On Mary/John, using only layers 6 to 11, the drop is **0.68 → 0.32**, not 0.68 → 0.004, and
+   the top token becomes " them", not a comma. So **much of the morning's collapse came from breaking the sentence
+   early**. The later-layer features still matter more than every matched control. The other three prompts' top
+   features were already in later layers, so they're unchanged.
+3. **Specificity.** One prompt's features switched off on another prompt do nothing (0.00 off the diagonal, 0.91 to
+   0.99 on it). This is a weak test, though: most of those features aren't active on the other prompts at all.
+4. **Held out: strong evidence for general "a city goes here" features.**
+   - Eight features appear in the top 10 of at least 3 of the 6 training landmark prompts. Five of them appear in 5 or
+     6 of the 6, at layers 7 to 11.
+   - Switched off together, they cut the top prediction by **82 to 99% on six new landmark prompts**. That includes
+     correct answers such as Sydney (0.40) and San [Francisco] (0.51).
+   - They cut it by **0% on four unrelated prompts**: counting, Mary/John, "the opposite of hot", "poured the milk
+     into her".
+   - Afterwards the top token is always " the".
+   - Reading: these features encode the *slot* ("the next word is a city name"), not *which* city.
+5. **Eiffel Tower: why London.** The top five features for Paris and for London are the same five generic city
+   features. Each pushes London about twice as hard as Paris (e.g. L7:22064: +2.27 to London, +1.08 to Paris).
+   Switching them off leaves Paris on top (0.028 against London's 0.007). No Paris-specific feature shows up among the
+   top features at the last token. The Eiffel → Paris knowledge must arrive some other way: through attention to the
+   landmark tokens, through MLPs, or through the part of the activation the SAEs miss. `city_recall` is queued to look.
+
+**Caveats:**
+- Attribution is a first-order estimate.
+- Features are switched off at the last token only.
+- The matched-control column of the held-out table is hard to read: a shared feature that isn't active on a prompt
+  gets controls matched to zero activation.
+- Small prompt sets.
