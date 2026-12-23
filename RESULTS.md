@@ -107,3 +107,60 @@ morning run.
 - The matched-control column of the held-out table is hard to read: a shared feature that isn't active on a prompt
   gets controls matched to zero activation.
 - Small prompt sets.
+
+## 23 Dec 2026, night: IOI again, with a cleaner corruption
+
+**Setup:** `experiments/ioi_patching_s2.py`. This time the corrupted prompt changes only the repeated name: "…, Emma
+gave a drink to" in place of "…, Alice gave a drink to". So the right answer flips and every other token is identical.
+The logit difference is +3.33 on clean prompts and −2.96 on corrupted ones.
+
+**Result: the textbook picture, clearly.**
+
+- **Residual stream:** the information sits at the repeated name (S2: recovery 1.00) through layer 6. It starts moving at
+  layer 7 (S2 0.95, last token 0.03) and layer 8 (0.76 and 0.35), and has moved to the last token by layer 9 (0.12 and
+  0.96).
+- **Heads:** all 12 of the top 12 are in the published circuit. With only S2 changed, the heads that matter are the
+  ones that process the repeated name:
+  - induction heads 5.5 and 6.9;
+  - the duplicate-token head 3.0;
+  - S-inhibition heads 8.6, 8.10, 7.9 and 7.3;
+  - then name movers 9.9 and 10.0.
+- **Negative heads:** the negative name movers 10.7 and 11.10 again.
+- **Compared with the first corruption:** together the two runs separate the circuit's two halves. The first (all
+  three names new) highlighted the name movers, which copy the answer. This one highlights the heads upstream, which
+  work out which name is repeated.
+
+**Caveat:** 24 prompt pairs, single-head patching.
+
+## 23 Dec 2026, night: where GPT-2 small recalls a landmark's city
+
+**Setup:** `experiments/city_recall.py`, 8 landmark prompts. Three views:
+- **logit lens:** each layer read as the answer;
+- **direct logit attribution:** each head's and MLP's push on right minus rival city;
+- **attention** from the last token.
+
+**Results:**
+
+- **The city appears late.** The right city is outside the top 40 at layer 9 on most prompts, then reaches the top 5
+  by layer 10 on 7 of 8 (Acropolis by layer 11). It's recalled in the last three layers.
+- **Kremlin: the model knows Moscow, then overrides it.**
+  - The logit lens has Moscow at rank 1 at layers 10 and 11.
+  - The last MLP (layer 11) then pushes −2.58 towards Sochi, and the model answers Sochi (0.18 vs Moscow 0.03).
+  - Brandenburg Gate shows the same pattern, milder (layer 11 MLP −0.72 towards Cologne).
+  - A late layer overriding a correct earlier answer is a known pattern in the literature.
+- **Eiffel: no single strong push.** The pushes are small and spread over MLPs (+0.34, +0.28, +0.26…). That fits the
+  stronger-proofs result: there's no Paris-specific feature at the last token, and the generic city prior decides
+  it.
+- **Head 9.8 shows up again.**
+  - From the last token it looks at the landmark (65 to 92% of its attention), and it pushes the right city on
+    Colosseum (+0.72), Kremlin (+1.17) and Acropolis (+0.42).
+  - It pushes the wrong way on Eiffel (−0.18).
+  - In IOI, the same head pushed the wrong name and looked at the subject.
+  - **Hypothesis:** 9.8 moves information about whatever entity it looks at. That helps when it looks at the landmark
+    and hurts when it looks at the subject. `head_9_8` is queued to test this by switching heads off.
+
+**Caveats:**
+- Direct attribution misses indirect effects.
+- The logit lens is noisy in GPT-2's early layers.
+- Only first tokens are compared (" San", " New").
+- 8 prompts.
