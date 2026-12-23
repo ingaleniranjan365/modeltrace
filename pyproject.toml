@@ -12,10 +12,12 @@ dependencies = [
     "numpy<2",
     "opentelemetry-exporter-otlp-proto-http>=1.46.2",
     "opentelemetry-sdk>=1.46.2",
-    "pyarrow<20",
+    "pyarrow<18",
     "sae-lens>=5.11,<6",
+    "sentencepiece<0.2.3",
     "torch>=2.2,<2.3",
     "transformer-lens>=2.15,<3",
+    "wandb<0.22",
 ]
 
 [project.scripts]
