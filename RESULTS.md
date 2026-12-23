@@ -141,8 +141,8 @@ The logit difference is +3.33 on clean prompts and −2.96 on corrupted ones.
 
 **Results:**
 
-- **The city appears late.** The right city is outside the top 40 at layer 9 on most prompts, then reaches the top 5
-  by layer 10 on 7 of 8 (Acropolis by layer 11). It's recalled in the last three layers.
+- **The city appears late.** At the start of layer 9 the right city ranks 30th or lower on 6 of 8 prompts. By the
+  start of layer 10 it's in the top 5 on 7 of 8 (Acropolis by layer 11). It's recalled in the last three layers.
 - **Kremlin: the model knows Moscow, then overrides it.**
   - The logit lens has Moscow at rank 1 at layers 10 and 11.
   - The last MLP (layer 11) then pushes −2.58 towards Sochi, and the model answers Sochi (0.18 vs Moscow 0.03).
