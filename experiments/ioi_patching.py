@@ -49,6 +49,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--pairs", type=int, default=6, help="name pairs per template")
+    ap.add_argument("--corruption", choices=["abc", "s2"], default="abc",
+                    help="abc: three new names (no right answer); s2: only the repeated name changes, to the other "
+                         "name, so the right answer flips and every other token stays the same")
     ap.add_argument("--tiny", action="store_true", help="check the code on a tiny random model (results mean nothing)")
     a = ap.parse_args()
     out = Path(a.out)
@@ -75,7 +78,7 @@ def main() -> None:
         for _ in range(a.pairs):
             A, B, C, D, E = rng.sample(names, 5)
             clean = tpl.format(A=A, B=B, S=B)
-            corrupt = tpl.format(A=C, B=D, S=E)
+            corrupt = tpl.format(A=C, B=D, S=E) if a.corruption == "abc" else tpl.format(A=A, B=B, S=A)
             ct, kt = model.to_tokens(clean), model.to_tokens(corrupt)
             if ct.shape != kt.shape:
                 continue
@@ -117,7 +120,7 @@ def main() -> None:
         attn[name] = {k: sum(v[k] for v in vals) / len(vals) for k in vals[0]}
 
     n = len(prompts)
-    meta = {"model": "tiny (code check only)" if a.tiny else "gpt2-small", "torch": torch.__version__,
+    meta = {"model": "tiny (code check only)" if a.tiny else "gpt2-small", "corruption": a.corruption, "torch": torch.__version__,
             "machine": platform.machine(), "python": platform.python_version(), "pairs": n,
             "seconds": round(time.time() - t0, 1)}
     mean_clean = sum(r["logit_diff_clean"] for r in rows) / n
@@ -129,10 +132,11 @@ def main() -> None:
               open(out / "results.json", "w"), indent=2)
 
     known_top = [h for h, _ in top_pos if h in ROLE]
-    L = [f"# Indirect object identification by patching: {meta['model']}", "",
+    L = [f"# Indirect object identification by patching: {meta['model']}, {a.corruption} corruption", "",
          f"{n} clean/corrupted prompt pairs from {len(TEMPLATES)} templates. Example:", "",
          f"- clean: `{prompts[0]['clean']}` → the right answer is `{prompts[0]['A']}`, the wrong one `{prompts[0]['B']}`",
-         f"- corrupted: `{prompts[0]['corrupt']}` (new names, so there's no right answer)", "",
+         f"- corrupted: `{prompts[0]['corrupt']}` " + ("(new names, so there's no right answer)" if a.corruption == "abc" else
+                                                         "(only the repeated name changed, so the other name is now right)"), "",
          "**Metric:** the logit of the right name minus the logit of the wrong name, at the last token.", "",
          f"**Baseline:** the model picks the right name as its top token on {acc}/{n} clean prompts. The logit difference "
          f"is {mean_clean:.2f} on clean prompts and {mean_corrupt:.2f} on corrupted ones. \"Recovery\" below is the "
@@ -161,8 +165,10 @@ def main() -> None:
           "against it.", "", "## Caveats", "",
           "- Patching one head at a time misses heads that only matter together, and backup heads that take over when "
           "others are removed (the paper found both).",
-          "- The corrupted prompts change all three names, which removes more than the S-inhibition signal; the paper "
-          "uses several corruptions. This is the simplest one.",
+          ("- The corrupted prompts change all three names, so patching at the first two names also swaps the names "
+           "themselves; read those two columns with care. The paper uses several corruptions." if a.corruption == "abc" else
+           "- Only the repeated name differs between the two prompts, so patching at the first two names can only "
+           "matter from layer 1 on, once attention has mixed information in."),
           f"- {n} prompt pairs from {len(TEMPLATES)} templates is small; the paper used hundreds.", ""]
     (out / "RESULTS.md").write_text("\n".join(L))
     print((out / "RESULTS.md").read_text())
