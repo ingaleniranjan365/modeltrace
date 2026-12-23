@@ -41,6 +41,8 @@ These carry over from [prodproxy](https://github.com/ingaleniranjan365/prodproxy
   explain (`unexplained_variance`).
 - **Runs on a laptop.** Small open models, CPU only.
 
+New to interpretability? [docs/CONCEPTS.md](docs/CONCEPTS.md) explains what a trace shows, for engineers. Plans: [docs/ROADMAP.md](docs/ROADMAP.md).
+
 ## Where it's going
 
 1. **Traces and proof** for small open models (this).
