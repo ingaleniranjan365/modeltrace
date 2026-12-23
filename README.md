@@ -1,0 +1,53 @@
+# modeltrace
+
+Observability for what happens inside a language model: for each prompt, a trace of the readable features that fired
+at each layer, sent as OpenTelemetry spans, so Jaeger or Grafana can show a forward pass like a request. And a causal
+check of what actually mattered.
+
+Status: early (started 23 Dec 2026). Works on GPT-2 small with its open sparse autoencoders, on a laptop CPU.
+
+## What it does
+
+- **Trace.** It runs the prompt once and reads the residual stream at each layer. It splits that into
+  sparse-autoencoder (SAE) features and ranks them two ways:
+  - **activation:** how strongly each feature fired;
+  - **attribution:** how much it pushed the model towards its prediction.
+
+  Each feature gets Neuronpedia's description, marked as a hypothesis.
+- **Prove.** It switches the top features off, reruns the prompt, and measures how far the prediction drops. As a
+  control, it does the same with as many random active features. A feature only counts as an explanation when
+  removing it does clearly more damage than the control.
+- **Export.** One OpenTelemetry trace per prompt: a root span for the forward pass and a child span per layer, with
+  that layer's features as attributes and events. Or JSON.
+
+```bash
+uv sync
+uv run modeltrace trace "The Eiffel Tower is in the city of"
+uv run modeltrace prove "The Eiffel Tower is in the city of" --top 5
+uv run modeltrace trace "The Eiffel Tower is in the city of" --otlp http://localhost:4318   # to Jaeger, Grafana...
+```
+
+Models and SAEs download from Hugging Face on first use: GPT-2 small and `gpt2-small-res-jb`, about 2 GB. A
+`gemma-2-2b` preset uses Google DeepMind's Gemma Scope SAEs.
+
+## Principles
+
+These carry over from [prodproxy](https://github.com/ingaleniranjan365/prodproxy) and
+[otel-attach](https://github.com/ingaleniranjan365/otel-attach):
+
+- **Read-only by default.** Hooks only read. Switching features off happens only in `prove`, and the result says so.
+- **Prove, don't assert.** An explanation counts when an intervention backs it, compared with a random control.
+- **Honest labels.** Feature names are hypotheses, and every result reports how much of each layer the SAE fails to
+  explain (`unexplained_variance`).
+- **Runs on a laptop.** Small open models, CPU only.
+
+## Where it's going
+
+1. **Traces and proof** for small open models (this).
+2. **Software as a model.** Train a tiny model to imitate a piece of software whose code we have, such as an LSM-tree
+   key lookup, and use traces to see whether it learned the real rule or a shortcut. The code is the judge.
+3. **Physics.** Models trained on simulated systems, such as orbits, predict well without learning the law. Can
+   traces show when the true law is in there?
+
+Built on [TransformerLens](https://github.com/TransformerLensOrg/TransformerLens),
+[SAELens](https://github.com/jbloomAus/SAELens) and [Neuronpedia](https://www.neuronpedia.org).

@@ -1,0 +1,26 @@
+[project]
+name = "modeltrace"
+version = "0.1.0"
+description = "Traces of what happens inside a language model, as OpenTelemetry, with causal proof of what mattered"
+readme = "README.md"
+authors = [
+    { name = "Claude", email = "noreply@anthropic.com" }
+]
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "httpx>=0.29.0",
+    "numpy<2",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.2",
+    "opentelemetry-sdk>=1.46.2",
+    "pyarrow<20",
+    "sae-lens>=5.11,<6",
+    "torch>=2.2,<2.3",
+    "transformer-lens>=2.15,<3",
+]
+
+[project.scripts]
+modeltrace = "modeltrace.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.12.0"]
+build-backend = "uv_build"
