@@ -164,3 +164,27 @@ The logit difference is +3.33 on clean prompts and −2.96 on corrupted ones.
 - The logit lens is noisy in GPT-2's early layers.
 - Only first tokens are compared (" San", " New").
 - 8 prompts.
+
+## 23 Dec 2026, night: head 9.8
+
+**Setup:** `experiments/head_9_8.py`. Each of the 36 heads in layers 8 to 10 is switched off on its own (output zeroed).
+The tests are 12 landmark prompts and 16 indirect-object prompts. The measure is the change in logit difference (right
+minus rival).
+
+**Result: it supports the hypothesis.**
+- Removing **9.8** hurts the landmark prompts more than all but one head: −0.22, ranked 2nd of 36.
+- On the indirect-object prompts, removing 9.8 **helps** (+0.14, ranked 5th of 36 for helping).
+- Per prompt it's mixed: removing it hurts Colosseum (−0.63) but helps Eiffel (+0.42), matching the direct attribution
+  seen earlier.
+- **8.11** shows the same pattern, more strongly: −0.45 on landmarks and +0.16 on indirect-object prompts. It deserves
+  the same look.
+
+**Caveats:**
+- Zeroing a head is harsher than mean-ablation. Removing name mover 9.6 *helped* the indirect-object prompts (+0.47),
+  which is a sign of off-distribution effects or backup heads compensating.
+- Removing 9.9 barely changed them (+0.02), consistent with the backup name movers the paper describes.
+- 12 + 16 prompts.
+- **Next:**
+  1. mean-ablation;
+  2. patching on landmark pairs;
+  3. what 9.8 and 8.11 write: which tokens their outputs promote.
