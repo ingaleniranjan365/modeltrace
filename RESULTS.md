@@ -188,3 +188,65 @@ minus rival).
   1. mean-ablation;
   2. patching on landmark pairs;
   3. what 9.8 and 8.11 write: which tokens their outputs promote.
+
+## 24 Dec 2026: heads 9.8 and 8.11, mean-ablation and what they write
+
+**Setup:** `experiments/heads_write.py`. Each head's output is replaced by its average over a reference set of
+landmark and indirect-object prompts (gentler than zeroing). Name movers 9.9 and 9.6 and two other layer-9 heads are
+the comparisons. Then each candidate head's output at the last token is read through the unembedding, to see which
+tokens it promotes.
+
+**Mean-ablation confirms the pattern**:
+
+| Head | Landmarks | Indirect object |
+|---|---|---|
+| 9.8 | −0.31 | +0.14 |
+| 8.11 | −0.47 | +0.16 |
+| 9.2 (comparison) | −0.01 | +0.01 |
+| 9.5 (comparison) | 0.00 | −0.13 |
+| 9.9 (name mover) | −0.01 | −0.19 |
+| 9.6 (name mover) | +0.01 | +0.41 |
+
+Numbers are the change in logit difference, right − rival, when the head is mean-ablated.
+
+- **9.8 and 8.11 help the landmark answers and slightly hurt the indirect-object ones.** The two comparison heads do
+  neither.
+- **One oddity:** mean-ablating name mover 9.6 *helps* the indirect-object answers, as zeroing did. That needs
+  explaining before we trust single-head ablations of name movers.
+
+**What 9.8 writes: things associated with the entity it attends to.**
+
+- **Sydney Opera House:** Sydney (ranked 1st of 50,257 tokens), NSW, Melbourne, Canberra.
+- **Brandenburg Gate:** Germany, Merkel, Bundesliga.
+- **Golden Gate Bridge:** BART, California, Sacramento.
+- **Times Square:** NYPD, MTA, Brooklyn, Bronx.
+- **Colosseum:** Inquisition, Cardinal, Rome (5th).
+- **Eiffel Tower:** Amsterdam, Barclays, Canary [Wharf]. London ranks 14th, Paris 54th. That helps explain why 9.8
+  pushed London over Paris on this prompt, and why GPT-2 small says London.
+- **On the indirect-object prompts, it writes associations of the names:**
+  - Anna → Elsa, Frozen, Kristoff;
+  - Kate and David → English and Irish places.
+
+  That's what you'd expect from a head that copies "facts about the attended name". It's useless for picking the
+  indirect object, and it pushes the subject's name up (Anna ranks 6th when Anna is the wrong answer).
+
+**What 8.11 writes:**
+- On landmarks, country and culture associations: Berlin and Germany for Brandenburg; Sydney for the Opera House;
+  French tokens (É, Emmanuel, Macron) for the Eiffel Tower.
+- On every indirect-object prompt, the *setting*: store, storefront, warehouse.
+
+So 8.11 looks like it moves attributes of whatever the prompt is about, which needn't be the person.
+
+**Reading:** these look like *attribute movers*. They read an entity from earlier in the prompt and write what's
+associated with it into the last position. That helps factual recall and is noise for the indirect-object task. It
+fits Geva et al. (2023, "Dissecting Recall of Factual Associations"), who describe attention heads in upper layers
+extracting attributes from the subject. We haven't checked yet whether 9.8 and 8.11 are heads they name.
+
+**Caveats:**
+- Reading a head's output straight through the unembedding ignores later layers.
+- The reference mean is one choice.
+- 12 landmark prompts and 16 indirect-object prompts.
+- **Next:**
+  1. a path-patching test (does 9.8's effect go through the final position directly?);
+  2. more entity types (people → profession, company → founder) to see whether "attribute mover" generalises;
+  3. compare with Geva et al.'s named heads.
