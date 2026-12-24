@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a tiny GPT sorts letters</title>
+<meta name="claude:search" content="An interactive, step-by-step look inside a 3-layer GPT that sorts six letters. Edit the input, switch off any attention head, MLP or group of neurons and watch the sort break, see what the model would answer at each layer, and hover any number to see the exact formula and inputs that produced it. A transformer internals explainer with live computation, like an interactive LLM visualisation with mechanistic interpretability.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ebec);--mute:light-dark(#5b636b,#93a0a4);--rule:light-dark(#dfe3e6,#24302f);--panel:light-dark(#f4f6f7,#131d1f);--teal:light-dark(#0b5d63,#4fb3b9);--neg:light-dark(#a8432a,#e0805f);--a:light-dark(#0b5d63,#4fb3b9);--b:light-dark(#b07a00,#e2b23d);--c:light-dark(#7d3a72,#c98ac0);--off:light-dark(#c9cfd3,#3a4648)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.08;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,36px)}
+p{max-width:68ch;margin:.5em 0}main>section{padding:40px 16px;border-top:1px solid var(--rule)}.w{max-width:1240px;margin:0 auto}
+button{font:inherit;min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;padding:0 14px}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}.mute{color:var(--mute)}.small{font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+#top{padding:28px 16px 36px;border-top:0}
+.machine{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;margin-top:20px;align-items:start}
+@media(max-width:860px){.machine{grid-template-columns:minmax(0,1fr)}}
+.rowlab{font-size:14px;color:var(--mute);margin:14px 0 6px}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,54px));gap:8px}
+.tile{width:100%;height:62px;padding:0;border-radius:10px;font:700 28px "Libre Caslon Text",serif;display:grid;place-items:center;border:2px solid transparent;color:#fff}
+.tile.A{background:var(--a)}.tile.B{background:var(--b)}.tile.C{background:var(--c)}
+.tile.wrong{outline:3px solid var(--neg);outline-offset:3px}
+.tile .p{display:block;font:500 11px Inter;opacity:.85;margin-top:-6px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.score{font-size:15px;margin-top:16px;padding:12px 14px;background:var(--panel);border-radius:10px}
+.score b{font:700 30px "Libre Caslon Text",serif;color:var(--teal)}
+.net{background:var(--panel);border-radius:14px;padding:16px}
+.layer{display:grid;grid-template-columns:72px repeat(4,minmax(0,1fr));gap:8px;align-items:center;margin:6px 0}
+.layer .nm{font-size:14px;color:var(--mute)}
+.part{min-height:48px;padding:0 6px;font-size:14px;border:2px solid var(--teal);background:var(--bg)}
+.part.off{border-color:var(--off);color:var(--mute);text-decoration:line-through;background:transparent}
+.io{font-size:14px;color:var(--mute);text-align:center;padding:6px;border:1px dashed var(--rule);border-radius:8px}
+.groups{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.groups .part{border-style:dashed}
+</style>
+<section id="top"><div class="w">
+<h1>How a three-layer GPT sorts six letters</h1>
+<p class="mute">The same nano-gpt that Brendan Bycroft's visualisation uses: 3 layers, 3 heads, 48 dimensions, 85,296 weights, running live in this page. Its rule, found by experiment: at output step k it writes A while k is below the number of A's, B while k is below the number of A's plus B's, then C.</p>
+<div class="machine">
+ <div>
+  <div class="rowlab">Input (click a letter to change it)</div>
+  <div class="tiles" id="inp"></div>
+  <div class="rowlab">What the model writes, one letter per forward pass</div>
+  <div class="tiles" id="outp"></div>
+  <div class="acts"><button id="rnd">Random input</button><button id="reset">Switch everything back on</button></div>
+  <div class="score" id="score"><b>…</b> of 729 inputs sorted</div>
+ </div>
+ <div class="net" id="net">
+  <div class="io">Tokens → token embedding + position embedding</div>
+  <div id="layers"></div>
+  <div class="io">Final layer norm → unembedding → next letter</div>
+  <div class="rowlab">Neuron groups found in the MLPs (switch a whole group off)</div>
+  <div class="groups" id="groups"></div>
+  <p class="small mute">Switching a part off zeroes its output for every input, then the whole model reruns.</p>
+ </div>
+</div>
+</div></section>
+
+<style>
+.lens{overflow-x:auto;margin-top:14px}
+.lens table{border-collapse:separate;border-spacing:4px;font-size:14px}
+.lens th{font-weight:500;color:var(--mute);text-align:left;padding:0 6px;white-space:nowrap}
+.lens td{width:64px;height:44px;border-radius:8px;text-align:center;color:#fff;font-weight:600}
+.lens td span{display:block;font-weight:400;font-size:11px;opacity:.9}
+</style>
+<section id="lens"><div class="w">
+<h2>The answer settles by layer 1</h2>
+<p>Each cell applies the final layer norm and unembedding to the residual stream at that point (the logit lens): the letter the model would write if it stopped there, and its probability. Read across a row to watch one answer form. Switch parts off above and this table reruns.</p>
+<div class="lens" id="lenstab"></div>
+</div></section>
+
+<style>
+.plane{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:center;margin-top:10px}
+@media(max-width:860px){.plane{grid-template-columns:minmax(0,1fr)}}
+#pc{width:100%;aspect-ratio:1/1;max-height:560px;background:var(--panel);border-radius:14px}
+input[type=range]{width:100%;accent-color:var(--teal);height:44px}
+.key{display:flex;gap:16px;font-size:14px;margin-top:6px}.key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+</style>
+<section id="plane"><div class="w">
+<h2>Inside, the counts are two numbers on two directions</h2>
+<div class="plane">
+ <canvas id="pc" aria-label="Each dot is one of the 729 inputs at the chosen output step, placed by the two count directions and coloured by the letter the model writes"></canvas>
+ <div>
+  <p>After layer 1's attention, a linear probe reads two counts straight off the residual stream at the answer position: how many A's the input has, and how many A's plus B's. Each dot is one of the 729 inputs, placed by those two readings and coloured by the letter the model writes at step <b id="kv">1</b>.</p>
+  <p>The dots sit on a grid of whole numbers. The model's choice is a pair of cuts: A to the right of the vertical line (more A's than letters already written), C below the horizontal one, B between. The MLPs make the cuts: a group of A-neurons fires on one side, a group of C-neurons on the other, and B is what's left when neither fires.</p>
+  <label for="kslider" class="small mute">Output step</label>
+  <input type="range" id="kslider" min="1" max="6" value="1">
+  <div class="key"><span><i style="background:var(--a)"></i>A</span><span><i style="background:var(--b)"></i>B</span><span><i style="background:var(--c)"></i>C</span></div>
+  <p class="small mute">The probe was fitted on the intact model. Switch off layer 0's heads and watch the grid dissolve: the counts are gone.</p>
+ </div>
+</div>
+</div></section>
+
+<style>
+.trace{display:grid;grid-template-columns:230px minmax(0,1fr);gap:24px;margin-top:14px}
+@media(max-width:860px){.trace{grid-template-columns:minmax(0,1fr)}}
+.chap{display:flex;flex-direction:column;gap:6px}
+@media(max-width:860px){.chap{flex-direction:row;overflow-x:auto}.chap button{flex:none}}
+.chap button{text-align:left}.chap button[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal)}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.seg span{font-size:14px;color:var(--mute);align-self:center;margin-right:4px}
+.seg button[aria-pressed=true]{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal);font-weight:600}
+.mats{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.mat{display:flex;flex-direction:column;gap:4px}.mat .lab{font-size:14px}.mat .lab em{font-style:normal;color:var(--mute);font-size:13px}
+.mat canvas{display:block;border-radius:4px;cursor:crosshair}
+#formula{margin-top:16px;padding:14px 16px;background:var(--panel);border-radius:10px;font-size:15px;min-height:96px}
+#formula code{font:14px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+#ctext{margin:0 0 12px}
+</style>
+<section id="trace"><div class="w">
+<h2>Every number, traced to the numbers that made it</h2>
+<p>One forward pass on the input above, step by step. Each block is a real matrix from this pass: rows are positions in the sequence (six input letters, then the letters written so far), teal is positive, red negative. Hover or tap any cell to see its formula with the actual values, and the cells it came from light up.</p>
+<div class="trace">
+ <div class="chap" id="chap"></div>
+ <div>
+  <div class="seg" id="lsel"></div><div class="seg" id="hsel"></div>
+  <p id="ctext"></p>
+  <div class="mats" id="mats"></div>
+  <div id="formula" aria-live="polite"><span class="mute">Hover a cell.</span></div>
+ </div>
+</div>
+</div></section>
+
+<style>
+footer{padding:28px 16px 48px;border-top:1px solid var(--rule);font-size:14px;color:var(--mute)}
+footer a{color:var(--teal)}
+</style>
+<footer><div class="w">
+<p>Weights: the minGPT sorting demo by Andrej Karpathy, as shipped with Brendan Bycroft's <a href="https://github.com/bbycroft/llm-viz">llm-viz</a> (MIT). Analysis and the experiments behind each claim: <a href="https://github.com/ingaleniranjan365/modeltrace/tree/main/nanosort">modeltrace/nanosort</a>. The score above checks each of the six answers given the correct letters before it, over all 729 inputs.</p>
+<p id="status">Loading the model…</p>
+</div></footer>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const C=48,H=3,D=16,L=3,F=192,V=3,LET="ABC";
+let W={},FAM={},PROBE={};
+const pe=document.createElement("span");pe.style.display="none";document.body.appendChild(pe);
+const rgbOf=n=>{pe.style.color=`var(${n})`;return getComputedStyle(pe).color.match(/[\d.]+/g).slice(0,3).map(Number)};
+const css=n=>`rgb(${rgbOf(n).join(",")})`;
+
+/* ---------- the model ---------- */
+function dec(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new Float32Array(u.buffer)}
+function lnorm(x,w,b){let mu=0;for(let i=0;i<C;i++)mu+=x[i];mu/=C;let v=0;for(let i=0;i<C;i++){const d=x[i]-mu;v+=d*d}v/=C;const r=1/Math.sqrt(v+1e-5),y=new Float32Array(C);for(let i=0;i<C;i++)y[i]=(x[i]-mu)*r*w[i]+b[i];return{y,mu,v}}
+function lin(x,Wt,b,out,inn){const y=new Float32Array(out);for(let o=0;o<out;o++){let s=b?b[o]:0;const off=o*inn;for(let i=0;i<inn;i++)s+=Wt[off+i]*x[i];y[o]=s}return y}
+const gelu=x=>0.5*x*(1+Math.tanh(0.7978845608028654*(x+0.044715*x*x*x)));
+const add=(a,b)=>{const y=new Float32Array(a.length);for(let i=0;i<a.length;i++)y[i]=a[i]+b[i];return y};
+function unembed(x){const f=lnorm(x,W["transformer.ln_f.weight"],W["transformer.ln_f.bias"]);return lin(f.y,W["lm_head.weight"],null,V,C)}
+function softmax(a){const m=Math.max(...a),e=a.map(v=>Math.exp(v-m)),s=e.reduce((p,q)=>p+q,0);return e.map(v=>v/s)}
+
+/* abl: {heads:Set of l*3+h, mlp:Set of l, groups:Set of "l:A"} ; keep: store everything for the trace view */
+function forward(tok,abl,keep){
+ const T=tok.length,wte=W["transformer.wte.weight"],wpe=W["transformer.wpe.weight"];
+ let x=[];const te=[],pe=[];
+ for(let t=0;t<T;t++){const a=wte.subarray(tok[t]*C,tok[t]*C+C),b=wpe.subarray(t*C,t*C+C);te.push(a);pe.push(b);x.push(add(a,b))}
+ const cache={tok,te,pe,x0:x,layers:[],stages:[x]};
+ for(let l=0;l<L;l++){
+  const p=`transformer.h.${l}.`,Wq=W[p+"attn.c_attn.weight"],bq=W[p+"attn.c_attn.bias"],Wo=W[p+"attn.c_proj.weight"],bo=W[p+"attn.c_proj.bias"];
+  const ln1=x.map(r=>lnorm(r,W[p+"ln_1.weight"],W[p+"ln_1.bias"]));
+  const qkv=ln1.map(o=>lin(o.y,Wq,bq,3*C,C));
+  const q=[],k=[],v=[],sc=[],pa=[],z=[];
+  for(let h=0;h<H;h++){
+   q.push(qkv.map(r=>r.slice(h*D,h*D+D)));k.push(qkv.map(r=>r.slice(C+h*D,C+h*D+D)));v.push(qkv.map(r=>r.slice(2*C+h*D,2*C+h*D+D)));
+   const S=[],P=[],Z=[];
+   for(let t=0;t<T;t++){const s=new Float32Array(T).fill(NaN);for(let u=0;u<=t;u++){let d=0;for(let i=0;i<D;i++)d+=q[h][t][i]*k[h][u][i];s[u]=d/4}
+    const row=softmax(Array.from(s.subarray(0,t+1))),pr=new Float32Array(T).fill(NaN);row.forEach((val,u)=>pr[u]=val);
+    const zz=new Float32Array(D);if(!abl.heads.has(l*3+h))for(let u=0;u<=t;u++)for(let i=0;i<D;i++)zz[i]+=pr[u]*v[h][u][i];
+    S.push(s);P.push(pr);Z.push(zz)}
+   sc.push(S);pa.push(P);z.push(Z)}
+  const zc=[];for(let t=0;t<T;t++){const r=new Float32Array(C);for(let h=0;h<H;h++)r.set(z[h][t],h*D);zc.push(r)}
+  const attn=zc.map(r=>lin(r,Wo,bo,C,C));
+  const xm=x.map((r,t)=>add(r,attn[t]));
+  const ln2=xm.map(r=>lnorm(r,W[p+"ln_2.weight"],W[p+"ln_2.bias"]));
+  const fc=ln2.map(o=>lin(o.y,W[p+"mlp.c_fc.weight"],W[p+"mlp.c_fc.bias"],F,C));
+  const offN=new Set();for(const g of["A","C"])if(abl.groups.has(l+":"+g))FAM[l][g].forEach(n=>offN.add(n));
+  const act=fc.map(r=>{const a=r.map(gelu);offN.forEach(n=>a[n]=0);return a});
+  let mlp=act.map(r=>lin(r,W[p+"mlp.c_proj.weight"],W[p+"mlp.c_proj.bias"],C,F));
+  if(abl.mlp.has(l))mlp=mlp.map(()=>new Float32Array(C));
+  const xo=xm.map((r,t)=>add(r,mlp[t]));
+  if(keep)cache.layers.push({xin:x,ln1,q,k,v,sc,pa,z,zc,attn,xm,ln2,fc,act,mlp,xo});
+  cache.stages.push(xm,xo);x=xo}
+ cache.logits=x.map(unembed);cache.xf=x;
+ return cache}
+
+/* ---------- state ---------- */
+const abl={heads:new Set(),mlp:new Set(),groups:new Set()};
+let input=[2,1,0,1,1,2],gen=[],full=null,evalJob=0,evalRes=null,step=1;
+const sorted=a=>[...a].sort((p,q)=>p-q);
+function generate(){const tok=[...input];for(let i=0;i<6;i++){const c=forward(tok,abl,false);const lg=c.logits[tok.length-1];tok.push(lg.indexOf(Math.max(...lg)))}gen=tok.slice(6);full=forward(tok.slice(0,11),abl,true)}
+
+/* ---------- top: tiles, net, score ---------- */
+function tile(v,extra,sub){return`<div class="tile ${LET[v]} ${extra||""}">${LET[v]}${sub?`<span class="p">${sub}</span>`:""}</div>`}
+function drawTop(){
+ $("#inp").innerHTML=input.map((v,i)=>`<button class="tile ${LET[v]}" data-i="${i}" aria-label="Input letter ${i+1}: ${LET[v]}">${LET[v]}</button>`).join("");
+ const want=sorted(input);
+ $("#outp").innerHTML=gen.map((v,i)=>{const pr=softmax(Array.from(full.logits[5+i]))[v];return tile(v,v!==want[i]?"wrong":"",(pr*100).toFixed(0)+"%")}).join("");
+}
+function drawNet(){
+ $("#layers").innerHTML=[0,1,2].map(l=>`<div class="layer"><span class="nm">Layer ${l}</span>${[0,1,2].map(h=>`<button class="part ${abl.heads.has(l*3+h)?"off":""}" data-k="h${l*3+h}" aria-pressed="${!abl.heads.has(l*3+h)}">Head ${l}.${h}</button>`).join("")}<button class="part ${abl.mlp.has(l)?"off":""}" data-k="m${l}" aria-pressed="${!abl.mlp.has(l)}">MLP ${l}</button></div>`).join("");
+ const gs=[];for(const l of[0,1,2])for(const g of["A","C"])if(FAM[l]&&FAM[l][g].length)gs.push([l,g,FAM[l][g].length]);
+ $("#groups").innerHTML=gs.map(([l,g,n])=>`<button class="part ${abl.groups.has(l+":"+g)?"off":""}" data-k="g${l}:${g}" aria-pressed="${!abl.groups.has(l+":"+g)}">Layer ${l} ${g}-neurons (${n})</button>`).join("");
+}
+function runEval(){
+ const job=++evalJob,seqs=[];for(let i=0;i<729;i++){const s=[Math.floor(i/243)%3,Math.floor(i/81)%3,Math.floor(i/27)%3,Math.floor(i/9)%3,Math.floor(i/3)%3,i%3];seqs.push(s)}
+ const res={ok:0,done:0,pts:Array.from({length:6},()=>[])};
+ $("#score").innerHTML=`<b>…</b> checking 729 inputs`;
+ let i=0;
+ const chunk=()=>{if(job!==evalJob)return;const end=Math.min(729,i+40);
+  for(;i<end;i++){const s=seqs[i],w=sorted(s),tok=[...s,...w.slice(0,5)],c=forwardLite(tok);let all=true;
+   for(let k=0;k<6;k++){const lg=c.logits[5+k],a=lg.indexOf(Math.max(...lg));if(a!==w[k])all=false;
+    const r=c.mid1[5+k];let pa=PROBE.nA[C],pb=PROBE.nAB[C];for(let j=0;j<C;j++){pa+=PROBE.nA[j]*r[j];pb+=PROBE.nAB[j]*r[j]}res.pts[k].push([pa,pb,a])}
+   if(all)res.ok++}
+  res.done=i;$("#score").innerHTML=i<729?`<b>${res.ok}</b> sorted so far, ${i} of 729 checked`:`<b>${res.ok}</b> of 729 inputs sorted`;
+  if(i<729)setTimeout(chunk,0);else{evalRes=res;drawPlane()}};
+ chunk()}
+function forwardLite(tok){const c=forward(tok,abl,true);return{logits:c.logits,mid1:c.layers[1].xm}}
+
+/* ---------- logit lens ---------- */
+const STAGES=["Embedding","After attention 0","After MLP 0","After attention 1","After MLP 1","After attention 2","After MLP 2"];
+function drawLens(){
+ const want=sorted(input);
+ let h=`<table><thead><tr><th>Output step</th>${STAGES.map(s=>`<th>${s}</th>`).join("")}</tr></thead><tbody>`;
+ for(let k=0;k<6;k++){h+=`<tr><th>${k+1} (should be ${LET[want[k]]})</th>`;
+  full.stages.forEach(st=>{const pr=softmax(Array.from(unembed(st[5+k]))),a=pr.indexOf(Math.max(...pr));
+   const col=["var(--a)","var(--b)","var(--c)"][a],op=0.25+0.75*pr[a];h+=`<td style="background:color-mix(in srgb,${col} ${Math.round(op*100)}%,var(--bg))">${LET[a]}<span>${(pr[a]*100).toFixed(0)}%</span></td>`});h+="</tr>"}
+ $("#lenstab").innerHTML=h+"</tbody></table>"}
+
+/* ---------- count plane ---------- */
+function drawPlane(){
+ const cv=$("#pc"),r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;if(!r.width)return;
+ cv.width=r.width*dpr;cv.height=r.height*dpr;const g=cv.getContext("2d");g.scale(dpr,dpr);
+ const Wd=r.width,Ht=r.height,m=40,sx=v=>m+(v+0.5)/7*(Wd-m-14),sy=v=>Ht-m-(v+0.5)/7*(Ht-m-14);
+ g.clearRect(0,0,Wd,Ht);g.font="12px Inter";g.fillStyle=css("--mute");g.strokeStyle=css("--rule");g.lineWidth=1;
+ for(let v=0;v<=6;v++){g.beginPath();g.moveTo(sx(v),sy(-0.4));g.lineTo(sx(v),sy(6.4));g.moveTo(sx(-0.4),sy(v));g.lineTo(sx(6.4),sy(v));g.stroke();g.fillText(v,sx(v)-3,Ht-m+18);g.fillText(v,m-18,sy(v)+4)}
+ g.fillText("number of A's (probe reading)",m+4,Ht-6);g.save();g.translate(12,sy(3)+90);g.rotate(-Math.PI/2);g.fillText("number of A's + B's (probe reading)",0,0);g.restore();
+ const k=step-1;g.strokeStyle=css("--ink");g.setLineDash([5,4]);g.lineWidth=1.5;g.beginPath();g.moveTo(sx(k+0.5),sy(-0.4));g.lineTo(sx(k+0.5),sy(6.4));g.moveTo(sx(-0.4),sy(k+0.5));g.lineTo(sx(6.4),sy(k+0.5));g.stroke();g.setLineDash([]);
+ g.fillStyle=css("--ink");g.fillText("A →",sx(k+0.5)+6,sy(6.3));g.fillText("C ↓",sx(6)-4,sy(k+0.5)+16);
+ if(!evalRes)return;const cols=[css("--a"),css("--b"),css("--c")];
+ evalRes.pts[k].forEach(([a,b,ans],i)=>{const jx=((i*7919)%97/97-0.5)*0.3,jy=((i*104729)%89/89-0.5)*0.3;g.fillStyle=cols[ans];g.globalAlpha=0.75;g.beginPath();g.arc(sx(a+jx),sy(b+jy),3.2,0,7);g.fill()});g.globalAlpha=1}
+
+/* ---------- trace view ---------- */
+let chap=0,tl=0,th=0;
+const posLab=t=>t<6?`input ${t+1}`:`written ${t-5}`;
+const f3=x=>(x>=0?"":"−")+Math.abs(x).toFixed(3);
+const tokLab=t=>`“${LET[full.tok[t]]}” at ${posLab(t)}`;
+function terms(ws,xs,n,label){const parts=[];for(let i=0;i<Math.min(3,n);i++)parts.push(`${f3(ws[i])}×${f3(xs[i])}`);return parts.join(" + ")+` + … (${n} ${label})`}
+const CH=[
+ {name:"Embedding",layered:false,text:"Each token selects one row of the token embedding (3 × 48), each position one row of the position embedding (11 × 48). Their sum is the residual stream every layer reads and writes.",
+  mats:()=>[["Token embedding row",full.te],["Position embedding row",full.pe],["Residual stream x₀",full.x0]],
+  hover:(m,t,i)=>({h:`<code>x₀[${t},${i}] = E[${LET[full.tok[t]]},${i}] + P[${t},${i}] = ${f3(full.te[t][i])} + ${f3(full.pe[t][i])} = ${f3(full.x0[t][i])}</code><br><span class="mute">Row ${t} is ${tokLab(t)}.</span>`,hl:[[0,t,i],[1,t,i],[2,t,i]]})},
+ {name:"Layer norm",layered:true,text:"Before attention, each row is normalised on its own: subtract its mean, divide by its standard deviation, then scale and shift by learned γ and β (48 each).",
+  mats:()=>{const Ly=full.layers[tl];return[["Residual in",Ly.xin],["Normalised x̂",Ly.ln1.map(o=>o.y)]]},
+  hover:(m,t,i)=>{const Ly=full.layers[tl],o=Ly.ln1[t],p=`transformer.h.${tl}.`,g=W[p+"ln_1.weight"][i],b=W[p+"ln_1.bias"][i];
+   return{h:`<code>x̂[${t},${i}] = (x[${t},${i}] − μ) / √(σ² + ε) · γ[${i}] + β[${i}] = (${f3(Ly.xin[t][i])} − ${f3(o.mu)}) / √(${o.v.toFixed(3)} + 1e−5) · ${f3(g)} + ${f3(b)} = ${f3(o.y[i])}</code><br><span class="mute">μ and σ² come from all 48 values of row ${t}.</span>`,hl:[[0,t,-1],[1,t,i]]}}},
+ {name:"Queries, keys, values",layered:true,headed:true,text:"Three linear maps turn each normalised row into a 16-number query, key and value for this head: q = W_Q·x̂ + b. The query asks, the key answers, the value is what gets copied.",
+  mats:()=>{const Ly=full.layers[tl];return[["Normalised x̂",Ly.ln1.map(o=>o.y)],["Query Q",Ly.q[th]],["Key K",Ly.k[th]],["Value V",Ly.v[th]]]},
+  hover:(m,t,i)=>{if(m===0)return null;const Ly=full.layers[tl],p=`transformer.h.${tl}.`,Wq=W[p+"attn.c_attn.weight"],bq=W[p+"attn.c_attn.bias"],o=(m-1)*C+th*D+i,x=Ly.ln1[t].y;
+   const ws=Wq.subarray(o*C,o*C+C),nm="QKV"[m-1],val=[Ly.q,Ly.k,Ly.v][m-1][th][t][i];
+   return{h:`<code>${nm}[${t},${i}] = b + Σⱼ W_${nm}[${i},j]·x̂[${t},j] = ${f3(bq[o])} + ${terms(ws,x,C,"terms")} = ${f3(val)}</code>`,hl:[[0,t,-1],[m,t,i]]}}},
+ {name:"Attention scores",layered:true,headed:true,text:"Each query is compared with every key at or before its position: a dot product divided by √16 = 4. Later positions are masked out (blank), so the model can't look ahead.",
+  mats:()=>{const Ly=full.layers[tl];return[["Query Q",Ly.q[th]],["Key K",Ly.k[th]],["Scores S (row looks at column)",Ly.sc[th]]]},
+  hover:(m,t,u)=>{if(m!==2)return null;const Ly=full.layers[tl],s=Ly.sc[th][t][u];if(isNaN(s))return{h:`<span class="mute">Masked: position ${t} can't see position ${u}, which comes later.</span>`,hl:[]};
+   return{h:`<code>S[${t},${u}] = Q[${t}]·K[${u}] / 4 = (${terms(Ly.q[th][t],Ly.k[th][u],D,"products")}) / 4 = ${f3(s)}</code><br><span class="mute">${tokLab(t)} looking at ${tokLab(u)}.</span>`,hl:[[0,t,-1],[1,u,-1],[2,t,u]]}}},
+ {name:"Softmax",layered:true,headed:true,text:"Each row of scores becomes weights that are positive and add up to 1. This head's pattern is where each position looks.",
+  mats:()=>{const Ly=full.layers[tl];return[["Scores S",Ly.sc[th]],["Attention pattern A",Ly.pa[th]]]},
+  hover:(m,t,u)=>{const Ly=full.layers[tl],row=Array.from(Ly.sc[th][t]).slice(0,t+1),a=Ly.pa[th][t][u];if(isNaN(a))return{h:`<span class="mute">Masked.</span>`,hl:[]};
+   const mx=Math.max(...row),den=row.reduce((p,q)=>p+Math.exp(q-mx),0);
+   return{h:`<code>A[${t},${u}] = exp(S[${t},${u}] − max) / Σ exp(S[${t},·] − max) = exp(${f3(Ly.sc[th][t][u])} − ${f3(mx)}) / ${den.toFixed(3)} = ${a.toFixed(3)}</code><br><span class="mute">${(a*100).toFixed(1)}% of position ${t}'s attention goes to ${tokLab(u)}.</span>`,hl:[[0,t,-1],[1,t,u]]}}},
+ {name:"Weighted sum of values",layered:true,headed:true,text:"Each position's output from this head is the attention-weighted average of the value vectors it looks at.",
+  mats:()=>{const Ly=full.layers[tl];return[["Attention pattern A",Ly.pa[th]],["Value V",Ly.v[th]],["Head output z",Ly.z[th]]]},
+  hover:(m,t,i)=>{if(m!==2)return null;const Ly=full.layers[tl],A=Array.from(Ly.pa[th][t]).slice(0,t+1),vs=A.map((_,u)=>Ly.v[th][u][i]);
+   return{h:`<code>z[${t},${i}] = Σᵤ A[${t},u]·V[u,${i}] = ${terms(A,vs,A.length,"terms")} = ${f3(Ly.z[th][t][i])}</code>${abl.heads.has(tl*3+th)?`<br><span class="mute">This head is switched off, so its output is zeroed.</span>`:""}`,hl:[[0,t,-1],[1,-1,i],[2,t,i]]}}},
+ {name:"Output projection",layered:true,text:"The three heads' outputs (3 × 16) are joined and mapped back to 48 numbers by W_O, then added to the residual stream.",
+  mats:()=>{const Ly=full.layers[tl];return[["Heads joined",Ly.zc],["Attention output",Ly.attn],["Residual after attention",Ly.xm]]},
+  hover:(m,t,i)=>{const Ly=full.layers[tl],p=`transformer.h.${tl}.`,Wo=W[p+"attn.c_proj.weight"],bo=W[p+"attn.c_proj.bias"];
+   if(m===1)return{h:`<code>attn[${t},${i}] = b + Σⱼ W_O[${i},j]·z[${t},j] = ${f3(bo[i])} + ${terms(Wo.subarray(i*C,i*C+C),Ly.zc[t],C,"terms")} = ${f3(Ly.attn[t][i])}</code>`,hl:[[0,t,-1],[1,t,i]]};
+   if(m===2)return{h:`<code>x[${t},${i}] = x_in[${t},${i}] + attn[${t},${i}] = ${f3(Ly.xin[t][i])} + ${f3(Ly.attn[t][i])} = ${f3(Ly.xm[t][i])}</code>`,hl:[[1,t,i],[2,t,i]]};return null}},
+ {name:"MLP",layered:true,text:"After a second layer norm, each position goes through 192 neurons (a linear map, then GELU) and back to 48 numbers. The A- and C-neurons found by experiment live here.",
+  mats:()=>{const Ly=full.layers[tl];return[["Normalised x̂",Ly.ln2.map(o=>o.y)],["Neurons after GELU (192)",Ly.act],["MLP output",Ly.mlp]]},
+  hover:(m,t,i)=>{const Ly=full.layers[tl],p=`transformer.h.${tl}.`;
+   if(m===1){const Wf=W[p+"mlp.c_fc.weight"],bf=W[p+"mlp.c_fc.bias"],fam=FAM[tl].A.includes(i)?"an A-neuron":FAM[tl].C.includes(i)?"a C-neuron":"";
+    return{h:`<code>h[${t},${i}] = GELU(b + Σⱼ W₁[${i},j]·x̂[${t},j]) = GELU(${f3(bf[i])} + ${terms(Wf.subarray(i*C,i*C+C),Ly.ln2[t].y,C,"terms")}) = GELU(${f3(Ly.fc[t][i])}) = ${f3(Ly.act[t][i])}</code>${fam?`<br>Neuron ${i} is ${fam}.`:""}`,hl:[[0,t,-1],[1,t,i]]}}
+   if(m===2){const W2=W[p+"mlp.c_proj.weight"],b2=W[p+"mlp.c_proj.bias"];return{h:`<code>mlp[${t},${i}] = b + Σₙ W₂[${i},n]·h[${t},n] = ${f3(b2[i])} + ${terms(W2.subarray(i*F,i*F+F),Ly.act[t],F,"terms")} = ${f3(Ly.mlp[t][i])}</code>`,hl:[[1,t,-1],[2,t,i]]}}return null}},
+ {name:"Next-letter scores",layered:false,text:"The final residual stream is layer-normed and multiplied by the unembedding (3 × 48): one score per letter at each position. Positions 6 to 11 predict the six output letters.",
+  mats:()=>[["Final residual",full.xf],["Letter scores (A, B, C)",full.logits]],
+  hover:(m,t,v)=>{if(m!==1)return null;const pr=softmax(Array.from(full.logits[t]));return{h:`<code>logit[${t},${LET[v]}] = Σᵢ W_U[${LET[v]},i]·x̂_final[${t},i] = ${f3(full.logits[t][v])}</code><br><span class="mute">Softmax gives ${LET[v]} ${(pr[v]*100).toFixed(1)}% at ${posLab(t)}${t>=5?`, which predicts output letter ${t-4}`:""}.</span>`,hl:[[0,t,-1],[1,t,v]]}}}
+];
+let mats=[],lastHl=[];
+let PAL=null;
+function heat(v,mx){if(isNaN(v))return null;const a=Math.min(1,Math.abs(v)/mx),c=v>=0?PAL.p:PAL.n,b=PAL.b;return`rgb(${c.map((x,i)=>Math.round(x*a+b[i]*(1-a))).join(",")})`}
+function drawMat(i){if(!PAL)PAL={p:rgbOf("--teal"),n:rgbOf("--neg"),b:rgbOf("--bg")};const M=mats[i],g=M.cv.getContext("2d"),rows=M.data.length,cols=M.data[0].length,cs=M.cs,dpr=devicePixelRatio||1;
+ g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cols*cs,rows*cs);
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const col=heat(M.data[r][c],M.mx);if(!col)continue;g.fillStyle=col;g.fillRect(c*cs,r*cs,cs-(cs>5?1:0),cs-(cs>5?1:0))}
+ g.strokeStyle=css("--ink");g.lineWidth=2;
+ lastHl.filter(h=>h[0]===i).forEach(([_,r,c])=>{if(r>=0&&c>=0)g.strokeRect(c*cs+1,r*cs+1,cs-2,cs-2);else if(r>=0)g.strokeRect(1,r*cs+1,cols*cs-2,cs-2);else if(c>=0)g.strokeRect(c*cs+1,1,cs-2,rows*cs-2)})}
+function drawTrace(){
+ const ch=CH[chap];
+ $("#chap").innerHTML=CH.map((c,i)=>`<button aria-pressed="${i===chap}" data-c="${i}">${i+1}. ${c.name}</button>`).join("");
+ $("#lsel").innerHTML=ch.layered?`<span>Layer</span>`+[0,1,2].map(l=>`<button aria-pressed="${l===tl}" data-l="${l}">${l}</button>`).join(""):"";
+ $("#hsel").innerHTML=ch.headed?`<span>Head</span>`+[0,1,2].map(h=>`<button aria-pressed="${h===th}" data-h="${h}">${tl}.${h}</button>`).join(""):"";
+ $("#ctext").textContent=ch.text;
+ const list=ch.mats(),avail=$("#mats").clientWidth||600;
+ $("#mats").innerHTML=list.map(([n,d],i)=>`<div class="mat"><span class="lab">${n} <em>${d.length} × ${d[0].length}</em></span><canvas data-m="${i}"></canvas></div>`).join("");
+ mats=list.map(([n,d],i)=>{const cols=d[0].length,mxw=cols>48?avail:Math.min(avail,cols>16?avail/2-20:avail/4);let cs=Math.max(3,Math.min(22,Math.floor(mxw/cols)));
+  let mx=0;d.forEach(r=>r.forEach(v=>{if(!isNaN(v))mx=Math.max(mx,Math.abs(v))}));
+  const cv=$(`#mats canvas[data-m="${i}"]`),dpr=devicePixelRatio||1;cv.width=cols*cs*dpr;cv.height=d.length*cs*dpr;cv.style.width=cols*cs+"px";cv.style.height=d.length*cs+"px";
+  return{cv,data:d,cs,mx:mx||1}});
+ PAL=null;lastHl=[];mats.forEach((_,i)=>drawMat(i));$("#formula").innerHTML=`<span class="mute">Hover or tap a cell.</span>`}
+function onHover(e){const cv=e.target.closest("canvas[data-m]");if(!cv)return;const m=+cv.dataset.m,M=mats[m],r=cv.getBoundingClientRect();
+ const c=Math.floor((e.clientX-r.left)/M.cs),t=Math.floor((e.clientY-r.top)/M.cs);if(t<0||c<0||t>=M.data.length||c>=M.data[0].length)return;
+ const out=CH[chap].hover(m,t,c);if(!out){$("#formula").innerHTML=`<code>${f3(M.data[t][c])}</code> <span class="mute">at row ${t} (${tokLab(t)}), column ${c}. Hover the right-hand matrix to see how values are computed.</span>`;lastHl=[[m,t,c]]}
+ else{$("#formula").innerHTML=out.h;lastHl=out.hl}
+ mats.forEach((_,i)=>drawMat(i))}
+
+/* ---------- wiring ---------- */
+function rerun(evalToo){generate();drawTop();drawLens();drawTrace();if(evalToo)runEval();else drawPlane()}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.i!=null){input[+b.dataset.i]=(input[+b.dataset.i]+1)%3;rerun(false)}
+ else if(b.dataset.k){const k=b.dataset.k,s=k[0]==="h"?abl.heads:k[0]==="m"?abl.mlp:abl.groups,v=k[0]==="g"?k.slice(1):+k.slice(1);s.has(v)?s.delete(v):s.add(v);drawNet();rerun(true)}
+ else if(b.id==="rnd"){input=input.map(()=>Math.floor(Math.random()*3));rerun(false)}
+ else if(b.id==="reset"){abl.heads.clear();abl.mlp.clear();abl.groups.clear();drawNet();rerun(true)}
+ else if(b.dataset.c!=null){chap=+b.dataset.c;drawTrace()}
+ else if(b.dataset.l!=null){tl=+b.dataset.l;drawTrace()}
+ else if(b.dataset.h!=null){th=+b.dataset.h;drawTrace()}});
+$("#mats").addEventListener("mousemove",onHover);$("#mats").addEventListener("click",onHover);
+$("#kslider").addEventListener("input",e=>{step=+e.target.value;$("#kv").textContent=step;drawPlane()});
+const ro=new ResizeObserver(()=>{drawPlane()});ro.observe($("#pc"));
+let rt;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(drawTrace,150)});
+
+fetch("data.json").then(r=>r.json()).then(d=>{
+ for(const k in d.weights)W[k]=dec(d.weights[k].f32);
+ for(const l in d.families)FAM[+l]=d.families[l];PROBE=d.probe;
+ drawNet();rerun(true);$("#status").textContent="";
+}).catch(err=>{$("#status").textContent="Couldn't load the model's weights: "+err.message});
+}
+</script>
+</body>
+</html>
