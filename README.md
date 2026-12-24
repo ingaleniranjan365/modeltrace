@@ -4,8 +4,6 @@
 
 *GPT-2 small reading "When Mary and John went to the store, John gave a drink to". Each column is one of its 12 layers: the 12 small squares are that layer's 12 attention heads (who each token looks at), the amber band is its MLP neurons firing, and the bottom band is the residual stream. On the right, its answer: " Mary", 68%. Real activations, drawn by [experiments/render_every_layer.py](experiments/render_every_layer.py) from [experiments/export_walkthrough_ioi.py](experiments/export_walkthrough_ioi.py). Full-size still: [media/gpt2-every-layer.png](media/gpt2-every-layer.png).*
 
-**See it:** [GPT-2 changes its mind](https://ingaleniranjan365.github.io/modeltrace/), an animated look inside GPT-2 small as it recalls, then overrides, the Kremlin's city. A 30-second video version: [media/gpt2-changes-its-mind.mp4](media/gpt2-changes-its-mind.mp4).
-
 Observability for what happens inside a language model: for each prompt, a trace of the readable features that fired
 at each layer, sent as OpenTelemetry spans, so Jaeger or Grafana can show a forward pass like a request. And a causal
 check of what actually mattered.
