@@ -1,5 +1,7 @@
 # modeltrace
 
+**See it:** [GPT-2 changes its mind](https://ingaleniranjan365.github.io/modeltrace/), an animated look inside GPT-2 small as it recalls, then overrides, the Kremlin's city.
+
 Observability for what happens inside a language model: for each prompt, a trace of the readable features that fired
 at each layer, sent as OpenTelemetry spans, so Jaeger or Grafana can show a forward pass like a request. And a causal
 check of what actually mattered.

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPT-2 changes its mind</title>
+<meta name="claude:search" content="An animated, interactive look inside GPT-2 small as it answers 'The Kremlin is in the city of'. Press play to watch the answer form layer by layer, with sound, and see the last layer switch Moscow to Sochi. Also shows what one attention head writes for famous landmarks. A visual explainer of interpretability results.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#000000);--ink:light-dark(#0b0b0b,#f4f4f4);--mint:#b8f5d0;--mint-ink:light-dark(#0b0b0b,#b8f5d0);--dim:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#e6e6e6,#222);--hot:#ff4d6d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);min-height:min(100vh,860px)}
+.hero .field{background:var(--mint);color:#0b0b0b;padding:clamp(24px,4vw,56px) max(5vw,16px);display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+.hero h1{font-size:clamp(34px,5vw,56px);letter-spacing:-.02em}
+.hero .lede{font-size:17px;max-width:34em}
+.word{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:clamp(56px,9vw,120px);line-height:1;letter-spacing:-.03em;transition:transform .25s}
+.word.flip{color:var(--hot);transform:rotate(-3deg) scale(1.04)}
+.wordlab{font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,select{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid #0b0b0b;background:#0b0b0b;color:var(--mint);cursor:pointer}
+select{background:transparent;color:#0b0b0b}
+button.ghost{background:transparent;color:#0b0b0b}
+button:focus-visible,select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.stage{padding:clamp(20px,3vw,40px) max(4vw,16px);display:flex;flex-direction:column;gap:10px;justify-content:center}
+.layer{display:grid;grid-template-columns:64px minmax(0,1fr) 110px;align-items:center;gap:10px;font-size:14px}
+.layer .name{color:var(--dim);font-variant-numeric:tabular-nums}
+.layer .bars{position:relative;height:26px;background:var(--line);border-radius:6px;overflow:hidden}
+.layer .b{position:absolute;left:0;height:50%;width:0;transition:width .35s ease}
+.layer .b.r{top:0;background:var(--mint-ink)}
+.layer .b.v{bottom:0;background:var(--hot)}
+.layer .top{font-family:"Space Grotesk",sans-serif;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layer.on .name{color:var(--ink);font-weight:600}
+.layer.on .bars{outline:2px solid var(--ink)}
+.key{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--dim);margin-top:6px}
+.key i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+@media(max-width:800px){.hero{grid-template-columns:minmax(0,1fr)}.layer{grid-template-columns:48px minmax(0,1fr) 84px}}
+</style>
+<section class="hero">
+  <div class="field">
+    <div>
+      <h1 id="headline">GPT-2 knew it was Moscow. Then its last layer changed its mind.</h1>
+      <p class="lede" id="lede">We read GPT-2 small's working state after every layer, as if each one were the last. Press play to watch the answer to <b>"The Kremlin is in the city of"</b> form, word by word, and turn at the very end.</p>
+    </div>
+    <div>
+      <div class="wordlab">Its answer at this layer</div>
+      <div class="word" id="word">…</div>
+      <div class="wordlab" id="wordnote">&nbsp;</div>
+    </div>
+    <div class="ctl">
+      <button id="play" type="button">Play, with sound</button>
+      <button id="mute" class="ghost" type="button" aria-pressed="false">Sound on</button>
+      <label class="sr" for="pick" style="position:absolute;left:-9999px">Prompt</label>
+      <select id="pick">
+        <option value="kremlin">The Kremlin is in the city of</option>
+        <option value="eiffel">The Eiffel Tower is in the city of</option>
+        <option value="sydney">The Sydney Opera House is in the city of</option>
+      </select>
+    </div>
+  </div>
+  <div class="stage" aria-live="polite">
+    <div id="layers"></div>
+    <div class="key"><span><i style="background:var(--mint-ink)"></i><span id="kr">Moscow</span></span><span><i style="background:var(--hot)"></i><span id="kv">Sochi</span></span><span>bar length: the model's confidence in each city at that layer</span></div>
+  </div>
+</section>
+
+<style>
+.why{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.why h2{font-size:clamp(28px,3.4vw,40px);grid-column:1/-1;max-width:20em}
+.why .n{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:clamp(40px,5vw,64px);line-height:1}
+.why p{margin:.4em 0 0;max-width:30em}
+@media(max-width:800px){.why{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="wrap why">
+  <h2>What the animation shows</h2>
+  <div><div class="n">Layers 0–9</div><p>The model's best guess is just "the". Moscow is thousands of places down the list. Whatever it's doing, it isn't saying a city yet.</p></div>
+  <div><div class="n">Layers 10–11</div><p>Moscow jumps to first place, at 27% and then 54%. The fact has been recalled, late, in the last few layers.</p></div>
+  <div><div class="n">The last MLP</div><p>One final block pushes hard towards Sochi. The model answers Sochi (18%) and Moscow drops to fifth (3%). It knew, then overrode itself.</p></div>
+</div></section>
+
+<style>
+.mover{background:var(--ink);color:var(--bg)}
+.mover h2{font-size:clamp(28px,3.4vw,40px);max-width:18em}
+.mover .lede{max-width:44em;color:inherit;opacity:.8}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:24px}
+.card{border:1px solid color-mix(in srgb,var(--bg) 25%,transparent);border-radius:14px;padding:18px}
+.card h3{font-size:20px;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:600 14px Inter,sans-serif;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--bg) 12%,transparent)}
+.chip.hit{background:var(--mint);color:#0b0b0b}
+.card .note{font-size:14px;opacity:.75;margin-top:10px}
+</style>
+<section class="band mover"><div class="wrap">
+  <h2>Meet head 9.8: it reads the landmark and writes what goes with it</h2>
+  <p class="lede">An attention head is a small part of a layer that looks back at earlier words. Head 9.8 (layer 9, head 8) looks at the landmark's name and writes words associated with it into the answer. These are the words it pushes hardest. Mint marks the right city.</p>
+  <div class="cards" id="cards"></div>
+  <p class="lede" style="margin-top:22px">That last card is why GPT-2 says London for the Eiffel Tower: the associations this head brings up point to the wrong city. Switch the head off and landmark answers get worse; on a task about people's names, it gets in the way.</p>
+</div></section>
+
+<style>
+.foot{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;align-items:end}
+.foot h2{font-size:clamp(26px,3vw,36px)}
+.foot p{max-width:46em}
+.small{font-size:14px;color:var(--dim)}
+@media(max-width:800px){.foot{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="wrap foot">
+  <div>
+    <h2>Observability, one level down</h2>
+    <p>This comes from modeltrace, an open-source tool that treats a model like a service you observe: each layer is a span, and an explanation counts only when switching the part off changes the answer, beyond what switching off random parts does. It also reproduced, without being told, the published circuit GPT-2 uses for "When Mary and John went to the store, John gave a drink to…".</p>
+    <p class="small">Numbers from GPT-2 small (124M parameters), read with the logit lens and direct logit attribution; the animation rounds and simplifies them. Bars use a square-root scale so small probabilities stay visible.</p>
+  </div>
+  <div><a href="https://github.com/ingaleniranjan365/modeltrace">modeltrace on GitHub</a><br><a href="https://github.com/ingaleniranjan365/modeltrace/blob/main/RESULTS.md">Full results</a></div>
+</div></section>
+
+<script>
+{
+const D = {
+  kremlin: {right:"Moscow", rival:"Sochi",
+    head:"GPT-2 knew it was Moscow. Then its last layer changed its mind.",
+    lede:'We read GPT-2 small\u2019s working state after every layer, as if each one were the last. Press play to watch the answer to <b>"The Kremlin is in the city of"</b> form, word by word, and turn at the very end.',
+    L:[["0",0,0,7920,","],["1",0,0,6804,"the"],["2",0,0,5998,"the"],["3",0,0,5323,"the"],["4",0,0,5048,"the"],["5",0,0,4624,"the"],["6",0,0,3689,"the"],["7",.0001,0,2051,"the"],["8",.0001,.0001,1099,"the"],["9",.0013,.0014,75,"the"],["10",.266,.0815,1,"Moscow"],["11",.5363,.2245,1,"Moscow"],["out",.0274,.1759,5,"Sochi"]]},
+  eiffel: {right:"Paris", rival:"London",
+    head:"GPT-2 almost says Paris. A generic city instinct says London.",
+    lede:'Press play to watch the answer to <b>"The Eiffel Tower is in the city of"</b> form layer by layer. Paris and London rise together, and London stays just ahead.',
+    L:[["0",0,.0001,2903,","],["1",0,.0001,3052,"the"],["2",.0001,.0001,2829,"the"],["3",.0001,.0002,2293,"the"],["4",.0001,.0002,1540,"the"],["5",.0001,.0002,1074,"the"],["6",.0002,.0005,587,"the"],["7",.0004,.0007,299,"the"],["8",.0006,.0013,163,"the"],["9",.002,.004,46,"the"],["10",.0146,.0257,4,"New"],["11",.055,.0866,2,"London"],["out",.0687,.0805,2,"London"]]},
+  sydney: {right:"Sydney", rival:"Melbourne",
+    head:"Sydney Opera House: GPT-2 gets this one right, late.",
+    lede:'Press play to watch the answer to <b>"The Sydney Opera House is in the city of"</b> form. Sydney arrives in the last layers and holds.',
+    L:[["0",0,0,7190,","],["1",0,0,7788,"the"],["2",0,0,6615,"the"],["3",0,0,4582,"the"],["4",0,0,3940,"the"],["5",0,0,3102,"the"],["6",.0001,.0001,942,"the"],["7",.0004,.0002,333,"the"],["8",.0007,.0006,169,"the"],["9",.0029,.0013,30,"the"],["10",.2038,.0576,1,"Sydney"],["11",.5791,.1575,1,"Sydney"],["out",.401,.1197,1,"Sydney"]]}
+};
+const CARDS=[
+  ["Sydney Opera House",["Sydney","NSW","Melbourne","Australians","Canberra","Adelaide"],"Sydney","Ranks the right city first of 50,257 words."],
+  ["Brandenburg Gate",["Germany","German","Merkel","Bundesliga","Germans","Bav…"],null,"Berlin ranks 11th: the country, not yet the city."],
+  ["Golden Gate Bridge",["BART","California","Sacramento","Calif","Anaheim","Honolulu"],null,"Bay Area, then California."],
+  ["Times Square",["NYPD","MTA","NYU","Brooklyn","NYC","Bronx"],null,"New York, through its institutions."],
+  ["Colosseum",["Inquisition","Catalan","Cardinal","Rome","Spain","Lyon"],"Rome","Rome ranks 5th."],
+  ["Eiffel Tower",["Amsterdam","Barclays","Canary","Netherlands","Copenhagen","borough"],null,"London ranks 14th, Paris 54th: these push London."]
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+$("cards").innerHTML=CARDS.map(([t,w,hit,n])=>`<div class="card"><h3>${esc(t)}</h3><div class="chips">${w.map(x=>`<span class="chip${x===hit?" hit":""}">${esc(x)}</span>`).join("")}</div><div class="note">${esc(n)}</div></div>`).join("");
+
+let cur="kremlin", timer=null, sound=true, ctx=null;
+const sq=p=>Math.min(100,Math.sqrt(p)*100/Math.sqrt(.6));
+function draw(i){
+  const d=D[cur];
+  $("layers").innerHTML=d.L.slice().reverse().map((l,k)=>{
+    const idx=d.L.length-1-k, shown=idx<=i;
+    return `<div class="layer${idx===i?" on":""}"><span class="name">${l[0]==="out"?"output":"layer "+esc(l[0])}</span><span class="bars"><span class="b r" style="width:${shown?sq(l[1]):0}%"></span><span class="b v" style="width:${shown?sq(l[2]):0}%"></span></span><span class="top">${shown?esc(l[4]):""}</span></div>`;
+  }).join("");
+}
+function setPrompt(k){
+  cur=k; stop(); const d=D[k];
+  $("headline").textContent=d.head; $("lede").innerHTML=d.lede;
+  $("kr").textContent=d.right; $("kv").textContent=d.rival;
+  $("word").textContent="…"; $("word").className="word"; $("wordnote").innerHTML="&nbsp;";
+  draw(-1);
+}
+function tone(freq,dur,type,vol){
+  if(!sound||!ctx) return;
+  const o=ctx.createOscillator(), g=ctx.createGain();
+  o.type=type; o.frequency.value=freq; g.gain.setValueAtTime(vol,ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+dur);
+  o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime+dur);
+}
+function step(i){
+  const d=D[cur], l=d.L[i];
+  draw(i);
+  const w=$("word"); w.textContent=l[4];
+  const flipped = i===d.L.length-1 && d.L[i-1][4]===d.right && l[4]!==d.right;
+  w.className="word"+(flipped?" flip":"");
+  $("wordnote").textContent = l[3]===1 ? `${d.right} is its first choice` : `${d.right} is number ${l[3].toLocaleString()} on its list`;
+  // pitch rises with confidence in the right city; a flip lands on a clash
+  if(flipped){ tone(220,.9,"sawtooth",.12); tone(233,.9,"sawtooth",.1); }
+  else tone(330+Math.sqrt(l[1])*900, l[1]>.1?.5:.18, "triangle", l[1]>.1?.18:.09);
+}
+function stop(){ if(timer){clearInterval(timer);timer=null;} $("play").textContent="Play, with sound"; }
+function play(){
+  if(timer){stop();return;}
+  try{ ctx = ctx || new (window.AudioContext||window.webkitAudioContext)(); ctx.resume&&ctx.resume(); }catch(e){ ctx=null; }
+  let i=0; $("play").textContent="Pause";
+  step(i);
+  timer=setInterval(()=>{ i++; if(i>=D[cur].L.length){stop();return;} step(i); }, i>8?700:520);
+}
+$("play").addEventListener("click",play);
+$("mute").addEventListener("click",()=>{sound=!sound;$("mute").textContent=sound?"Sound on":"Sound off";$("mute").setAttribute("aria-pressed",String(!sound));});
+$("pick").addEventListener("change",e=>setPrompt(e.target.value));
+setPrompt("kremlin");
+}
+</script>
+</body>
+</html>
