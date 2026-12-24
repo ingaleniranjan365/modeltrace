@@ -1,0 +1,178 @@
+[
+ {
+  "name": "layer 0 C-family off",
+  "acc_A": 1.0,
+  "acc_B": 1.0,
+  "acc_C": 1.0,
+  "all6": 1.0,
+  "wrong_A_became": [
+   0,
+   0,
+   0
+  ],
+  "wrong_B_became": [
+   0,
+   0,
+   0
+  ],
+  "wrong_C_became": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "name": "layer 1 A-family off",
+  "acc_A": 0.984,
+  "acc_B": 1.0,
+  "acc_C": 1.0,
+  "all6": 0.967,
+  "wrong_A_became": [
+   0,
+   24,
+   0
+  ],
+  "wrong_B_became": [
+   0,
+   0,
+   0
+  ],
+  "wrong_C_became": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "name": "layer 1 C-family off",
+  "acc_A": 1.0,
+  "acc_B": 0.996,
+  "acc_C": 0.949,
+  "all6": 0.892,
+  "wrong_A_became": [
+   0,
+   0,
+   0
+  ],
+  "wrong_B_became": [
+   0,
+   0,
+   6
+  ],
+  "wrong_C_became": [
+   0,
+   75,
+   0
+  ]
+ },
+ {
+  "name": "layer 2 A-family off",
+  "acc_A": 0.651,
+  "acc_B": 1.0,
+  "acc_C": 1.0,
+  "all6": 0.302,
+  "wrong_A_became": [
+   0,
+   509,
+   0
+  ],
+  "wrong_B_became": [
+   0,
+   0,
+   0
+  ],
+  "wrong_C_became": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "name": "layer 2 C-family off",
+  "acc_A": 1.0,
+  "acc_B": 1.0,
+  "acc_C": 0.957,
+  "all6": 0.914,
+  "wrong_A_became": [
+   0,
+   0,
+   0
+  ],
+  "wrong_B_became": [
+   0,
+   0,
+   0
+  ],
+  "wrong_C_became": [
+   0,
+   63,
+   0
+  ]
+ },
+ {
+  "name": "A-families off, all layers",
+  "acc_A": 0.218,
+  "acc_B": 1.0,
+  "acc_C": 1.0,
+  "all6": 0.108,
+  "wrong_A_became": [
+   0,
+   1135,
+   5
+  ],
+  "wrong_B_became": [
+   0,
+   0,
+   0
+  ],
+  "wrong_C_became": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "name": "C-families off, all layers",
+  "acc_A": 1.0,
+  "acc_B": 1.0,
+  "acc_C": 0.044,
+  "all6": 0.088,
+  "wrong_A_became": [
+   0,
+   0,
+   0
+  ],
+  "wrong_B_became": [
+   0,
+   0,
+   0
+  ],
+  "wrong_C_became": [
+   0,
+   1394,
+   0
+  ]
+ },
+ {
+  "name": "layer 2 B-family off",
+  "acc_A": 1.0,
+  "acc_B": 1.0,
+  "acc_C": 1.0,
+  "all6": 1.0,
+  "wrong_A_became": [
+   0,
+   0,
+   0
+  ],
+  "wrong_B_became": [
+   0,
+   0,
+   0
+  ],
+  "wrong_C_became": [
+   0,
+   0,
+   0
+  ]
+ }
+]

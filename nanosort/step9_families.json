@@ -1,0 +1,383 @@
+{
+ "family_sizes": {
+  "0": {
+   "A": 0,
+   "C": 8,
+   "B": 0,
+   "notA": 0,
+   "notC": 0
+  },
+  "1": {
+   "A": 27,
+   "C": 24,
+   "B": 0,
+   "notA": 3,
+   "notC": 2
+  },
+  "2": {
+   "A": 36,
+   "C": 33,
+   "B": 23,
+   "notA": 1,
+   "notC": 13
+  }
+ },
+ "family_neurons": {
+  "0": {
+   "A": [],
+   "C": [
+    9,
+    25,
+    43,
+    67,
+    95,
+    102,
+    103,
+    151
+   ],
+   "B": [],
+   "notA": [],
+   "notC": []
+  },
+  "1": {
+   "A": [
+    29,
+    43,
+    50,
+    51,
+    53,
+    60,
+    62,
+    69,
+    71,
+    72,
+    96,
+    100,
+    103,
+    104,
+    107,
+    108,
+    111,
+    114,
+    129,
+    142,
+    144,
+    151,
+    162,
+    172,
+    173,
+    177,
+    183
+   ],
+   "C": [
+    9,
+    34,
+    36,
+    47,
+    77,
+    87,
+    101,
+    106,
+    118,
+    125,
+    128,
+    130,
+    135,
+    138,
+    140,
+    145,
+    147,
+    149,
+    159,
+    164,
+    166,
+    174,
+    184,
+    186
+   ],
+   "B": [],
+   "notA": [
+    88,
+    112,
+    179
+   ],
+   "notC": [
+    0,
+    182
+   ]
+  },
+  "2": {
+   "A": [
+    0,
+    2,
+    8,
+    12,
+    18,
+    19,
+    26,
+    31,
+    32,
+    38,
+    41,
+    43,
+    46,
+    50,
+    54,
+    68,
+    85,
+    88,
+    92,
+    99,
+    101,
+    112,
+    113,
+    117,
+    129,
+    131,
+    134,
+    139,
+    142,
+    146,
+    161,
+    170,
+    175,
+    178,
+    180,
+    186
+   ],
+   "C": [
+    1,
+    13,
+    17,
+    23,
+    39,
+    42,
+    45,
+    65,
+    67,
+    71,
+    75,
+    80,
+    81,
+    89,
+    95,
+    98,
+    103,
+    104,
+    105,
+    106,
+    111,
+    118,
+    120,
+    122,
+    140,
+    144,
+    149,
+    158,
+    164,
+    177,
+    179,
+    187,
+    189
+   ],
+   "B": [
+    9,
+    11,
+    15,
+    22,
+    25,
+    33,
+    53,
+    56,
+    64,
+    69,
+    79,
+    84,
+    96,
+    109,
+    115,
+    126,
+    127,
+    130,
+    136,
+    152,
+    159,
+    168,
+    176
+   ],
+   "notA": [
+    87
+   ],
+   "notC": [
+    20,
+    21,
+    37,
+    47,
+    59,
+    74,
+    86,
+    90,
+    94,
+    97,
+    124,
+    156,
+    171
+   ]
+  }
+ },
+ "ablations": [
+  {
+   "name": "layer 0 A-family",
+   "acc_answer_A": 1.0,
+   "acc_answer_B": 1.0,
+   "acc_answer_C": 1.0,
+   "all6": 1.0,
+   "wrong_A_became_ABC": [
+    0,
+    0,
+    0
+   ],
+   "wrong_C_became_ABC": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "layer 1 A-family",
+   "acc_answer_A": 0.951,
+   "acc_answer_B": 0.841,
+   "acc_answer_C": 0.995,
+   "all6": 0.635,
+   "wrong_A_became_ABC": [
+    0,
+    70,
+    0
+   ],
+   "wrong_C_became_ABC": [
+    6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "layer 2 A-family",
+   "acc_answer_A": 0.835,
+   "acc_answer_B": 0.734,
+   "acc_answer_C": 0.981,
+   "all6": 0.305,
+   "wrong_A_became_ABC": [
+    0,
+    238,
+    0
+   ],
+   "wrong_C_became_ABC": [
+    31,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "layer 0 C-family",
+   "acc_answer_A": 1.0,
+   "acc_answer_B": 0.983,
+   "acc_answer_C": 1.0,
+   "all6": 0.967,
+   "wrong_A_became_ABC": [
+    0,
+    0,
+    0
+   ],
+   "wrong_C_became_ABC": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "layer 1 C-family",
+   "acc_answer_A": 0.999,
+   "acc_answer_B": 0.831,
+   "acc_answer_C": 0.983,
+   "all6": 0.643,
+   "wrong_A_became_ABC": [
+    0,
+    0,
+    0
+   ],
+   "wrong_C_became_ABC": [
+    0,
+    23,
+    0
+   ]
+  },
+  {
+   "name": "layer 2 C-family",
+   "acc_answer_A": 0.992,
+   "acc_answer_B": 0.727,
+   "acc_answer_C": 0.958,
+   "all6": 0.541,
+   "wrong_A_became_ABC": [
+    0,
+    0,
+    10
+   ],
+   "wrong_C_became_ABC": [
+    0,
+    60,
+    0
+   ]
+  },
+  {
+   "name": "A-families, all layers",
+   "acc_answer_A": 0.722,
+   "acc_answer_B": 0.733,
+   "acc_answer_C": 0.977,
+   "all6": 0.254,
+   "wrong_A_became_ABC": [
+    0,
+    406,
+    0
+   ],
+   "wrong_C_became_ABC": [
+    38,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "C-families, all layers",
+   "acc_answer_A": 0.993,
+   "acc_answer_B": 0.725,
+   "acc_answer_C": 0.692,
+   "all6": 0.246,
+   "wrong_A_became_ABC": [
+    0,
+    0,
+    9
+   ],
+   "wrong_C_became_ABC": [
+    0,
+    466,
+    0
+   ]
+  },
+  {
+   "name": "A and C families, all layers",
+   "acc_answer_A": 0.722,
+   "acc_answer_B": 0.458,
+   "acc_answer_C": 0.689,
+   "all6": 0.076,
+   "wrong_A_became_ABC": [
+    0,
+    346,
+    61
+   ],
+   "wrong_C_became_ABC": [
+    65,
+    403,
+    0
+   ]
+  }
+ ]
+}
