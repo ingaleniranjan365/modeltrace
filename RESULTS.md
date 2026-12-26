@@ -250,3 +250,30 @@ extracting attributes from the subject. We haven't checked yet whether 9.8 and 8
   1. a path-patching test (does 9.8's effect go through the final position directly?);
   2. more entity types (people → profession, company → founder) to see whether "attribute mover" generalises;
   3. compare with Geva et al.'s named heads.
+
+## 26 Dec 2026: attribution patching, one backward pass for every head
+
+**Setup:** `experiments/attribution_patching.py`. Activation patching (the ground truth) copies one head's clean output
+into the corrupted run: 144 extra forward passes per prompt. Attribution patching estimates every head at once with one
+backward pass on the corrupted run: (clean output − corrupted output) · d(metric)/d(output). Same IOI prompts as before,
+24 pairs per corruption, both corruptions. Both are shown as recovery (1.0 = restores the whole logit difference).
+
+| Corruption | Pearson, 144 heads | Rank correlation | Same top 12 | Time: activation vs attribution |
+|---|---|---|---|---|
+| s2 (only the repeated name changes) | 0.98 | 0.98 | 11 of 12 | 213 s vs 15 s |
+| abc (three new names) | 1.00 | 0.99 | 12 of 12 | 206 s vs 14 s |
+
+- **On IOI in GPT-2 small, one backward pass recovers the patching map almost exactly**, 14× faster on the Mac. The
+  speed-up grows with the number of components scored (every neuron, or every head at every position, would cost
+  thousands of forward passes and still one backward pass).
+- **Where it's off most:** the strongest effects. Name mover 9.9 on s2 (0.22 measured, 0.35 estimated) and
+  S-inhibition head 8.6 (0.36 against 0.45). That's expected from a straight-line estimate: big changes are where the
+  curve bends. The ranking is still right.
+- **Head 9.8 again:** on the abc corruption it is the 5th-largest effect, −0.57 by both methods, and it isn't in the
+  published circuit. It pushes the wrong way, as 9.8 did in the earlier ablations.
+- **Use in modeltrace:** attribution patching as the first pass (all components, one backward pass), then activation
+  patching only on the top few to confirm. That is how the published circuit-discovery work uses it too.
+
+Data: `results.json` from the run (the Mac's research-runs folder, 20261226-1600). Also run the same day:
+`experiments/export_backward_ioi.py`, one training-style backward pass on the IOI sentence (loss 3.64; " Mary" at
+68%), drawn as the cover of the training blog post.
